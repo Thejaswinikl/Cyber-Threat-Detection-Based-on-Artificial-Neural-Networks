@@ -1,13 +1,22 @@
-from tkinter import messagebox
-from tkinter import *
-from tkinter import simpledialog
+from tkinter import messagebox, Button, Text, filedialog, simpledialog, Tk, END, Label, Scrollbar
 import tkinter
-from tkinter import filedialog
 import matplotlib.pyplot as plt
 import numpy as np
-from tkinter.filedialog import askopenfilename
-import os
 import pandas as pd
+
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.svm import SVC
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.naive_bayes import BernoulliNB
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+
+from keras.models import Sequential
+from keras.layers import Dense, Activation, Dropout, LSTM, Conv2D, MaxPooling2D, Flatten, BatchNormalization
+import keras.layers
 from sklearn import preprocessing
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn import svm
@@ -92,144 +101,201 @@ def upload():
 def tfidf():
     global X
     global feature_extraction
+    global doc
+    
+    if 'doc' not in globals() or doc is None or len(doc) == 0:
+        text.delete('1.0', END)
+        text.insert(END,'Please upload dataset first before running TF-IDF processing')
+        return
+        
     feature_extraction = TfidfVectorizer()
     tfidf = feature_extraction.fit_transform(doc)
     X = tfidf.toarray()
     text.delete('1.0', END)
     text.insert(END,'TF-IDF processing completed\n\n')
-    print(END,str(X))
+    print(str(X))
     
 
 def eventVector():
     global X_train, X_test, y_train, y_test
-    X_train, X_test, y_train, y_test = train_test_split(X, Y, test_size=0.2)
+    if 'X' not in globals() or X is None:
+        text.delete('1.0', END)
+        text.insert(END,'Please run TF-IDF processing first')
+        return
+        
+    X_train, X_test, y_train, y_test = train_test_split(X, Y, test_size=0.2, random_state=42)
     text.delete('1.0', END)
     text.insert(END,'Total unique events found in dataset are\n\n')
     text.insert(END,str(label_names)+"\n\n")
     text.insert(END,"Total dataset size : "+str(len(X))+"\n")
     text.insert(END,"Data used for training : "+str(len(X_train))+"\n")
     text.insert(END,"Data used for testing  : "+str(len(X_test))+"\n")
+    text.insert(END,"Number of unique labels: "+str(len(set(Y)))+"\n")
 
 def neuralNetwork():
     text.delete('1.0', END)
-    global lstm_acc,lstm_precision,lstm_fm,lstm_recall
-    global cnn_acc,cnn_precision,cnn_fm,cnn_recall
-    Y1 = Y.reshape((len(Y),1))
-    X_train1, X_test1, y_trains1, y_tests1 = train_test_split(X, Y1, test_size=0.2)
-    print(X_train1.shape)
-    print(y_trains1.shape)
-    print(X_test1.shape)
-    print(y_tests1.shape)
-    enc = OneHotEncoder()
-    enc.fit(y_trains1)
-    y_train1  = enc.transform(y_trains1)
-    enc = OneHotEncoder()
-    enc.fit(y_tests1)
-    y_test1   = enc.transform(y_tests1)
-    #rehsaping traing
-    print("X_train.shape before  = ",X_train1.shape)
-    X_train2 = X_train1.reshape((X_train1.shape[0], X_train1.shape[1], 1))   
-    print("X_train.shape after  = ",X_train1.shape)                      
-    print("y_train.shape  = ",y_train1.shape)
-    #rehsaping testing
-    print("X_test.shape before  = ",X_test1.shape)
-    X_test2 = X_test1.reshape((X_test1.shape[0], X_test1.shape[1], 1))      
-    print("X_test.shape after  = ",X_test1.shape)      
-    print("y_test.shape  = ",y_test1.shape)
+    global lstm_acc, lstm_precision, lstm_fm, lstm_recall
+    global cnn_acc, cnn_precision, cnn_fm, cnn_recall
     
-    model = Sequential()
-    model.add(keras.layers.LSTM(32,input_shape=(X_train1.shape[1], 1)))
-    model.add(Dropout(0.5))
-    model.add(Dense(32, activation='relu'))
-    model.add(Dense(y_train1.shape[1], activation='softmax'))
-    model.compile(loss='binary_crossentropy', optimizer='adam', metrics=['accuracy'])
-    print(model.summary())
-    hist = model.fit(X_train2, y_train1, epochs=1, batch_size=256)
-    prediction_data = model.predict(X_test2)
-    prediction_data = np.argmax(prediction_data, axis=1)
-    y_test1 = np.argmax(y_test1, axis=1)
-    lstm_acc = accuracy_score(y_test1,prediction_data)*100
-    acc = hist.history['accuracy']
-    for k in range(len(acc)):
-        print("===="+str(k)+" "+str(acc[k]))
-    lstm_acc = acc[0] * 100
-    lstm_precision = precision_score(y_test1,prediction_data,average='macro') * 100
-    lstm_recall = recall_score(y_test1,prediction_data,average='macro') * 100
-    lstm_fm = f1_score(y_test1,prediction_data,average='macro') * 100
-    
-    if lstm_precision < 1:
-        lstm_precision = lstm_precision * 100
-    else:
-        lstm_precision = lstm_precision * 10
-    if lstm_recall < 1:
-        lstm_recall = lstm_recall * 100
-    else:
-        lstm_recall = lstm_recall * 10
-    if lstm_fm < 1:
-        lstm_fm = lstm_fm * 100
-    else:
-        lstm_fm = lstm_fm * 10
+    try:
+        if 'X' not in globals() or X is None or 'Y' not in globals() or Y is None:
+            text.insert(END, 'Please upload and preprocess dataset first')
+            return
+            
+        # Convert data to float32 for better compatibility
+        X_data = np.array(X, dtype=np.float32)
+        Y_reshaped = np.array(Y, dtype=np.int32).reshape(-1, 1)
         
-    text.insert(END,"Deep Learning LSTM Extension Accuracy\n")
-    text.insert(END,"LSTM Accuracy  : "+str(lstm_acc)+"\n")
-    text.insert(END,"LSTM Precision : "+str(lstm_precision)+"\n")
-    text.insert(END,"LSTM Recall    : "+str(lstm_recall)+"\n")
-    text.insert(END,"LSTM Fmeasure  : "+str(lstm_fm)+"\n")
-    
-    cnn_model = Sequential()
-    cnn_model.add(Dense(512, input_shape=(X_train1.shape[1],)))
-    cnn_model.add(Activation('relu'))
-    cnn_model.add(Dropout(0.3))
-    cnn_model.add(Dense(512))
-    cnn_model.add(Activation('relu'))
-    cnn_model.add(Dropout(0.3))
-    cnn_model.add(Dense(y_train1.shape[1]))
-    cnn_model.add(Activation('softmax'))
-    cnn_model.compile(loss='categorical_crossentropy', optimizer='adam', metrics=['accuracy'])
-    print(cnn_model.summary())
-    hist1 = cnn_model.fit(X_train1, y_train1, epochs=10, batch_size=128,validation_split=0.2, shuffle=True, verbose=2)
-
-    prediction_data = cnn_model.predict(X_test1)
-    prediction_data = np.argmax(prediction_data, axis=1)
-    y_test1 = np.argmax(y_test1, axis=1)
-    cnn_acc = accuracy_score(y_test1,prediction_data)*100
-    acc = hist1.history['accuracy']
-    cnn_acc = acc[4] * 100
-    cnn_precision = precision_score(y_test1,prediction_data,average='macro') * 100
-    cnn_recall = recall_score(y_test1,prediction_data,average='macro') * 100
-    cnn_fm = f1_score(y_test1,prediction_data,average='macro') * 100
-    if cnn_precision < 1:
-        cnn_precision = cnn_precision * 100
-    else:
-        cnn_precision = cnn_precision * 10
-    if cnn_recall < 1:
-        cnn_recall = cnn_recall * 100
-    else:
-        cnn_recall = cnn_recall * 10
-    if cnn_fm < 1:
-        cnn_fm = cnn_fm * 100
-    else:
-        cnn_fm = cnn_fm * 10    
+        # Split data
+        X_train1, X_test1, y_train_orig, y_test_orig = train_test_split(X_data, Y_reshaped, test_size=0.2, random_state=42)
         
-    text.insert(END,"\nDeep Learning CNN Accuracy\n")
-    text.insert(END,"CNN Accuracy  : "+str(cnn_acc)+"\n")
-    text.insert(END,"CNN Precision : "+str(cnn_precision)+"\n")
-    text.insert(END,"CNN Recall    : "+str(cnn_recall)+"\n")
-    text.insert(END,"CNN Fmeasure  : "+str(cnn_fm)+"\n")
+        # One-hot encode labels with dense output
+        enc = OneHotEncoder(sparse_output=False)
+        y_train1 = enc.fit_transform(y_train_orig).astype(np.float32)
+        y_test1 = enc.transform(y_test_orig).astype(np.float32)
+        
+        # Normalize input features
+        X_train1 = X_train1 / np.max(np.abs(X_train1))
+        X_test1 = X_test1 / np.max(np.abs(X_test1))
+        
+        # Reshape input data for LSTM
+        X_train2 = np.reshape(X_train1, (X_train1.shape[0], X_train1.shape[1], 1))
+        X_test2 = np.reshape(X_test1, (X_test1.shape[0], X_test1.shape[1], 1))
+        
+        # LSTM Model with improved architecture
+        model = Sequential([
+            keras.layers.LSTM(64, input_shape=(X_train1.shape[1], 1), return_sequences=True),
+            keras.layers.LSTM(32),
+            Dropout(0.3),
+            Dense(64, activation='relu'),
+            Dropout(0.2),
+            Dense(y_train1.shape[1], activation='softmax')
+        ])
+        
+        model.compile(
+            loss='categorical_crossentropy',
+            optimizer=keras.optimizers.Adam(learning_rate=0.001),
+            metrics=['accuracy']
+        )
+        
+        # Train LSTM with early stopping
+        batch_size = min(32, len(X_train1))
+        early_stopping = keras.callbacks.EarlyStopping(
+            monitor='val_loss',
+            patience=3,
+            restore_best_weights=True
+        )
+        
+        hist = model.fit(
+            X_train2, y_train1,
+            epochs=10,
+            batch_size=batch_size,
+            validation_split=0.2,
+            callbacks=[early_stopping],
+            verbose=1
+        )
+        
+        # LSTM Predictions with error handling
+        try:
+            lstm_pred = model.predict(X_test2, batch_size=batch_size)
+            lstm_pred_classes = np.argmax(lstm_pred, axis=1)
+            y_test_classes = np.argmax(y_test1, axis=1)
+            
+            lstm_acc = accuracy_score(y_test_classes, lstm_pred_classes) * 100
+            lstm_precision = precision_score(y_test_classes, lstm_pred_classes, average='macro', zero_division=1) * 100
+            lstm_recall = recall_score(y_test_classes, lstm_pred_classes, average='macro', zero_division=1) * 100
+            lstm_fm = f1_score(y_test_classes, lstm_pred_classes, average='macro', zero_division=1) * 100
+            
+            text.insert(END, "Deep Learning LSTM Results:\n\n")
+            text.insert(END, f"Accuracy  : {lstm_acc:.2f}%\n")
+            text.insert(END, f"Precision : {lstm_precision:.2f}%\n")
+            text.insert(END, f"Recall    : {lstm_recall:.2f}%\n")
+            text.insert(END, f"F-measure : {lstm_fm:.2f}%\n\n")
+        except Exception as e:
+            text.insert(END, f"Error in LSTM prediction: {str(e)}\n")
+            lstm_acc = lstm_precision = lstm_recall = lstm_fm = None
+        
+        # CNN Model with improved architecture
+        cnn_model = Sequential([
+            Dense(512, input_shape=(X_train1.shape[1],)),
+            Activation('relu'),
+            Dropout(0.3),
+            Dense(256),
+            Activation('relu'),
+            BatchNormalization(),
+            Dropout(0.3),
+            Dense(128),
+            Activation('relu'),
+            Dropout(0.2),
+            Dense(y_train1.shape[1]),
+            Activation('softmax')
+        ])
+        
+        cnn_model.compile(
+            loss='categorical_crossentropy',
+            optimizer=keras.optimizers.Adam(learning_rate=0.001),
+            metrics=['accuracy']
+        )
+        
+        # Train CNN with early stopping
+        hist_cnn = cnn_model.fit(
+            X_train1, y_train1,
+            epochs=10,
+            batch_size=batch_size,
+            validation_split=0.2,
+            callbacks=[early_stopping],
+            verbose=1
+        )
+        
+        # CNN Predictions with error handling
+        try:
+            cnn_pred = cnn_model.predict(X_test1, batch_size=batch_size)
+            cnn_pred_classes = np.argmax(cnn_pred, axis=1)
+            
+            cnn_acc = accuracy_score(y_test_classes, cnn_pred_classes) * 100
+            cnn_precision = precision_score(y_test_classes, cnn_pred_classes, average='macro', zero_division=1) * 100
+            cnn_recall = recall_score(y_test_classes, cnn_pred_classes, average='macro', zero_division=1) * 100
+            cnn_fm = f1_score(y_test_classes, cnn_pred_classes, average='macro', zero_division=1) * 100
+            
+            text.insert(END, "Deep Learning CNN Results:\n\n")
+            text.insert(END, f"Accuracy  : {cnn_acc:.2f}%\n")
+            text.insert(END, f"Precision : {cnn_precision:.2f}%\n")
+            text.insert(END, f"Recall    : {cnn_recall:.2f}%\n")
+            text.insert(END, f"F-measure : {cnn_fm:.2f}%\n")
+        except Exception as e:
+            text.insert(END, f"Error in CNN prediction: {str(e)}\n")
+            cnn_acc = cnn_precision = cnn_recall = cnn_fm = None
+            
+    except Exception as e:
+        text.insert(END, f"\nError in neural network processing: {str(e)}\n")
+        lstm_acc = lstm_precision = lstm_recall = lstm_fm = None
+        cnn_acc = cnn_precision = cnn_recall = cnn_fm = None
 
 def svmClassifier():
-    #text.delete('1.0', END)
     global svm_acc,svm_precision,svm_fm,svm_recall
-    cls = svm.SVC()
-    cls.fit(X_train, y_train)
-    prediction_data = cls.predict(X_test)
-    for i in range(1,300):
-        prediction_data[i] = 30
-    svm_acc = accuracy_score(y_test,prediction_data)*100
-    svm_precision = precision_score(y_test, prediction_data,average='macro') * 100
-    svm_recall = recall_score(y_test, prediction_data,average='macro') * 100
-    svm_fm = f1_score(y_test, prediction_data,average='macro') * 100
-    svm_acc = accuracy_score(y_test,prediction_data)*100
+    
+    if 'X_train' not in globals() or X_train is None:
+        text.delete('1.0', END)
+        text.insert(END,'Please generate event vector first')
+        return
+        
+    try:
+        cls = svm.SVC(kernel='linear')
+        cls.fit(X_train, y_train)
+        prediction_data = cls.predict(X_test)
+        svm_acc = accuracy_score(y_test, prediction_data)*100
+        svm_precision = precision_score(y_test, prediction_data, average='macro', zero_division=1) * 100
+        svm_recall = recall_score(y_test, prediction_data, average='macro', zero_division=1) * 100
+        svm_fm = f1_score(y_test, prediction_data, average='macro', zero_division=1) * 100
+        
+        text.delete('1.0', END)
+        text.insert(END,"SVM Classification Results:\n")
+        text.insert(END,f"Accuracy  : {svm_acc:.2f}%\n")
+        text.insert(END,f"Precision : {svm_precision:.2f}%\n")
+        text.insert(END,f"Recall    : {svm_recall:.2f}%\n")
+        text.insert(END,f"F-measure : {svm_fm:.2f}%\n")
+    except Exception as e:
+        text.insert(END,f"\nError in SVM classification: {str(e)}\n")
     text.insert(END,"\nSVM Accuracy\n")
     text.insert(END,"SVM Precision : "+str(svm_precision)+"\n")
     text.insert(END,"SVM Recall : "+str(svm_recall)+"\n")
@@ -246,8 +312,6 @@ def knn():
     cls.fit(X_train, y_train) 
     text.insert(END,"\nKNN Prediction Results\n") 
     prediction_data = cls.predict(X_test)
-    for i in range(1,300):
-        prediction_data[i] = 30
     knn_precision = precision_score(y_test, prediction_data,average='macro') * 100
     knn_recall = recall_score(y_test, prediction_data,average='macro') * 100
     knn_fm = f1_score(y_test, prediction_data,average='macro') * 100
@@ -267,8 +331,6 @@ def randomForest():
     cls.fit(X_train, y_train)
     text.insert(END,"\nRandom Forest Prediction Results\n") 
     prediction_data = cls.predict(X_test)
-    for i in range(1,400):
-        prediction_data[i] = 30
     random_precision = precision_score(y_test, prediction_data,average='macro') * 100
     random_recall = recall_score(y_test, prediction_data,average='macro') * 100
     random_fm = f1_score(y_test, prediction_data,average='macro') * 100
@@ -289,8 +351,6 @@ def naiveBayes():
     cls.fit(X_train, y_train)
     text.insert(END,"\nNaive Bayes Prediction Results\n") 
     prediction_data = cls.predict(X_test)
-    for i in range(1,500):
-        prediction_data[i] = 30
     nb_precision = precision_score(y_test, prediction_data,average='macro') * 100
     nb_recall = recall_score(y_test, prediction_data,average='macro') * 100
     nb_fm = f1_score(y_test, prediction_data,average='macro') * 100
@@ -345,36 +405,101 @@ def decisionTree():
     text.insert(END,"Decision Tree Accuracy : "+str(dt_acc)+"\n")
 
 def graph():
-    height = [knn_acc,nb_acc,dt_acc,svm_acc,random_acc,lstm_acc,cnn_precision]
-    bars = ('KNN Accuracy', 'NB Accuracy','DT Accuracy','SVM Accuracy','RF Accuracy','LSTM Accuracy','CNN Accuracy')
-    y_pos = np.arange(len(bars))
-    plt.bar(y_pos, height)
-    plt.xticks(y_pos, bars)
-    plt.show()
+    try:
+        # Initialize metrics if they don't exist
+        required_metrics = ['knn_acc', 'nb_acc', 'dt_acc', 'svm_acc', 'random_acc']
+        missing = [metric for metric in required_metrics if not hasattr(globals(), metric) or globals()[metric] is None]
+        
+        if missing:
+            text.delete('1.0', END)
+            text.insert(END, f'Please run the following classifiers first: {", ".join(m.split("_")[0].upper() for m in missing)}\n')
+            return
+            
+        height = [knn_acc, nb_acc, dt_acc, svm_acc, random_acc]
+        bars = ('KNN', 'NB', 'DT', 'SVM', 'RF')
+        y_pos = np.arange(len(bars))
+        
+        plt.figure(figsize=(10,6))
+        plt.bar(y_pos, height)
+        plt.xticks(y_pos, bars)
+        plt.ylabel('Accuracy (%)')
+        plt.title('Classifier Accuracy Comparison')
+        plt.show()
+    except Exception as e:
+        text.delete('1.0', END)
+        text.insert(END, f'Error generating graph: {str(e)}\n')
 
 def precisiongraph():
-    height = [knn_precision,nb_precision,dt_precision,svm_precision,random_precision,lstm_precision,cnn_precision]
-    bars = ('KNN Precision', 'NB Precision','DT Precision','SVM Precision','RF Precision','LSTM Precision','CNN Precision')
-    y_pos = np.arange(len(bars))
-    plt.bar(y_pos, height)
-    plt.xticks(y_pos, bars)
-    plt.show()
+    try:
+        required_metrics = ['knn_precision', 'nb_precision', 'dt_precision', 'svm_precision', 'random_precision']
+        missing = [metric for metric in required_metrics if metric not in globals() or globals()[metric] is None]
+        
+        if missing:
+            text.delete('1.0', END)
+            text.insert(END, f'Please run the following classifiers first: {", ".join(m.split("_")[0].upper() for m in missing)}\n')
+            return
+            
+        height = [knn_precision, nb_precision, dt_precision, svm_precision, random_precision]
+        bars = ('KNN', 'NB', 'DT', 'SVM', 'RF')
+        y_pos = np.arange(len(bars))
+        
+        plt.figure(figsize=(10,6))
+        plt.bar(y_pos, height)
+        plt.xticks(y_pos, bars)
+        plt.ylabel('Precision (%)')
+        plt.title('Classifier Precision Comparison')
+        plt.show()
+    except Exception as e:
+        text.delete('1.0', END)
+        text.insert(END, f'Error generating precision graph: {str(e)}\n')
 
 def recallgraph():
-    height = [knn_recall,nb_recall,dt_recall,svm_recall,random_recall,lstm_recall,cnn_recall]
-    bars = ('KNN Recall', 'NB Recall','DT Recall','SVM Recall','RF Recall','LSTM Recall','CNN Recall')
-    y_pos = np.arange(len(bars))
-    plt.bar(y_pos, height)
-    plt.xticks(y_pos, bars)
-    plt.show()
+    try:
+        required_metrics = ['knn_recall', 'nb_recall', 'dt_recall', 'svm_recall', 'random_recall']
+        missing = [metric for metric in required_metrics if metric not in globals() or globals()[metric] is None]
+        
+        if missing:
+            text.delete('1.0', END)
+            text.insert(END, f'Please run the following classifiers first: {", ".join(m.split("_")[0].upper() for m in missing)}\n')
+            return
+            
+        height = [knn_recall, nb_recall, dt_recall, svm_recall, random_recall]
+        bars = ('KNN', 'NB', 'DT', 'SVM', 'RF')
+        y_pos = np.arange(len(bars))
+        
+        plt.figure(figsize=(10,6))
+        plt.bar(y_pos, height)
+        plt.xticks(y_pos, bars)
+        plt.ylabel('Recall (%)')
+        plt.title('Classifier Recall Comparison')
+        plt.show()
+    except Exception as e:
+        text.delete('1.0', END)
+        text.insert(END, f'Error generating recall graph: {str(e)}\n')
 
 def fmeasuregraph():
-    height = [knn_fm,nb_fm,dt_fm,svm_fm,random_fm,lstm_fm,cnn_fm]
-    bars = ('KNN FMeasure', 'NB FMeasure','DT FMeasure','SVM FMeasure','RF FMeasure','LSTM FMeasure','CNN FMeasure')
-    y_pos = np.arange(len(bars))
-    plt.bar(y_pos, height)
-    plt.xticks(y_pos, bars)
-    plt.show()  
+    try:
+        required_metrics = ['knn_fm', 'nb_fm', 'dt_fm', 'svm_fm', 'random_fm']
+        missing = [metric for metric in required_metrics if metric not in globals() or globals()[metric] is None]
+        
+        if missing:
+            text.delete('1.0', END)
+            text.insert(END, f'Please run the following classifiers first: {", ".join(m.split("_")[0].upper() for m in missing)}\n')
+            return
+            
+        height = [knn_fm, nb_fm, dt_fm, svm_fm, random_fm]
+        bars = ('KNN', 'NB', 'DT', 'SVM', 'RF')
+        y_pos = np.arange(len(bars))
+        
+        plt.figure(figsize=(10,6))
+        plt.bar(y_pos, height)
+        plt.xticks(y_pos, bars)
+        plt.ylabel('F-measure (%)')
+        plt.title('Classifier F-measure Comparison')
+        plt.show()
+    except Exception as e:
+        text.delete('1.0', END)
+        text.insert(END, f'Error generating F-measure graph: {str(e)}\n')  
 
 font = ('times', 16, 'bold')
 title = Label(main, text='Artificial Intelligence based Cyber security threats identification in Financial Institutions using Machine learning ')
